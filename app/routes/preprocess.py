@@ -1,16 +1,14 @@
 import os
 import numpy as np
 import pandas as pd
-import rasterio
 import xarray as xr
 from flask import Blueprint, jsonify
 from app.utils.data_loader import (
-    SRTM_PATH,
     ERA5_PATH,
     DATASET_PATH,
     PROCESSED_DIR,
     LAT_MIN, LAT_MAX, LON_MIN, LON_MAX,
-    extract_elevation_slope,
+    get_elevation_slope,
 )
 
 bp_preprocess = Blueprint("preprocess", __name__)
@@ -41,9 +39,8 @@ def preprocess():
     print("[Preprocess] Iniciando preprocesamiento basado en ERA5 La Paz...")
     print(f"[Preprocess] Umbrales: lluvia_3d>={UMBRAL_LLUVIA_3D}mm | lluvia_7d>={UMBRAL_LLUVIA_7D}mm | lluvia_15d>={UMBRAL_LLUVIA_15D}mm | humedad>={UMBRAL_HUMEDAD}")
 
-    print("[Preprocess] Abriendo ERA5 y SRTM...")
-    era5_ds  = xr.open_dataset(ERA5_PATH)
-    srtm_src = rasterio.open(SRTM_PATH)
+    print("[Preprocess] Abriendo ERA5...")
+    era5_ds = xr.open_dataset(ERA5_PATH)
 
     registros = []
     total_puntos = len(ERA5_LATS) * len(ERA5_LONS)
@@ -60,9 +57,7 @@ def preprocess():
             fechas = pd.to_datetime(punto["valid_time"].values)
 
             n = len(fechas)
-            elev, slope = extract_elevation_slope(float(lat), float(lon), srtm_src)
-            if np.isnan(elev):
-                elev, slope = 3600.0, 15.0
+            elev, slope = get_elevation_slope(float(lat), float(lon))
 
             for i in range(14, n):   # saltar primeros 14 días (ventana incompleta)
                 l3  = float(np.nansum(tp_diario[i-2:i+1]))
@@ -85,7 +80,6 @@ def preprocess():
                     "label":      label,
                 })
 
-    srtm_src.close()
     era5_ds.close()
 
     df = pd.DataFrame(registros)
