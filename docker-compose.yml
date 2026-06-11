@@ -1,0 +1,17 @@
+version: '3.8'
+services:
+  backend:
+    build: .
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - FLASK_ENV=development
+
+  frontend:
+    build: ../deslizamientos_front
+    ports:
+      - "4005:4005"
+    depends_on:
+      - backend
